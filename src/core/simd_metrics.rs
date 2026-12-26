@@ -29,7 +29,22 @@ macro_rules! simd_optimized_impl {
                 }
                 #[cfg(not(feature = $simd_size))]
                 {
-                    Ok(-(a.iter().zip(b).map(|(p, q)| p * q).sum::<$type_id>()))
+                    let a_chunks = a.chunks_exact(8);
+                    let b_chunks = b.chunks_exact(8);
+                    let a_rem = a_chunks.remainder();
+                    let b_rem = b_chunks.remainder();
+                    let mut acc = [0.0 as $type_id; 8];
+                    for (ac, bc) in a_chunks.zip(b_chunks) {
+                        for i in 0..8 {
+                            acc[i] += ac[i] * bc[i];
+                        }
+                    }
+                    let mut sum = (acc[0] + acc[1]) + (acc[2] + acc[3])
+                        + ((acc[4] + acc[5]) + (acc[6] + acc[7]));
+                    for (&p, &q) in a_rem.iter().zip(b_rem) {
+                        sum += p * q;
+                    }
+                    Ok(-sum)
                 }
             }
 
@@ -59,10 +74,22 @@ macro_rules! simd_optimized_impl {
 
                 #[cfg(not(feature = $simd_size))]
                 {
-                    Ok(a.iter()
-                        .zip(b)
-                        .map(|(p, q)| (p - q).abs())
-                        .sum::<$type_id>())
+                    let a_chunks = a.chunks_exact(8);
+                    let b_chunks = b.chunks_exact(8);
+                    let a_rem = a_chunks.remainder();
+                    let b_rem = b_chunks.remainder();
+                    let mut acc = [0.0 as $type_id; 8];
+                    for (ac, bc) in a_chunks.zip(b_chunks) {
+                        for i in 0..8 {
+                            acc[i] += (ac[i] - bc[i]).abs();
+                        }
+                    }
+                    let mut sum = (acc[0] + acc[1]) + (acc[2] + acc[3])
+                        + ((acc[4] + acc[5]) + (acc[6] + acc[7]));
+                    for (&p, &q) in a_rem.iter().zip(b_rem) {
+                        sum += (p - q).abs();
+                    }
+                    Ok(sum)
                 }
             }
 
@@ -95,10 +122,24 @@ macro_rules! simd_optimized_impl {
                 }
                 #[cfg(not(feature = $simd_size))]
                 {
-                    Ok(a.iter()
-                        .zip(b)
-                        .map(|(p, q)| (p - q).powi(2))
-                        .sum::<$type_id>())
+                    let a_chunks = a.chunks_exact(8);
+                    let b_chunks = b.chunks_exact(8);
+                    let a_rem = a_chunks.remainder();
+                    let b_rem = b_chunks.remainder();
+                    let mut acc = [0.0 as $type_id; 8];
+                    for (ac, bc) in a_chunks.zip(b_chunks) {
+                        for i in 0..8 {
+                            let d = ac[i] - bc[i];
+                            acc[i] += d * d;
+                        }
+                    }
+                    let mut sum = (acc[0] + acc[1]) + (acc[2] + acc[3])
+                        + ((acc[4] + acc[5]) + (acc[6] + acc[7]));
+                    for (&p, &q) in a_rem.iter().zip(b_rem) {
+                        let d = p - q;
+                        sum += d * d;
+                    }
+                    Ok(sum)
                 }
             }
         }
